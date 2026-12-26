@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Taller de Sellos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--noche:#1d1a2b;--panel:#272338;--borde:#453d5e;--texto:#efe6d2;--suave:#a99fbd;--oro:#d9a93f;--papel:#f1e6cb;--tinta:#2a1f1a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--noche);color:var(--texto);font:14px "Segoe UI",system-ui,sans-serif}
+body{display:grid;grid-template-rows:auto 1fr;grid-template-columns:248px 1fr 320px}
+#sigils,#signs{grid-template-columns:1fr 1fr 1fr}header{grid-column:1/4;display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--borde);background:var(--panel);flex-wrap:wrap}
+header button,header select{padding:5px 8px;font-size:13px}h1{font:italic 21px Georgia,"Palatino Linotype",serif;margin:0 14px 0 0;color:var(--oro)}
+h2{font:italic 15px Georgia,serif;color:var(--oro);margin:14px 0 6px}
+button,select{font:inherit;color:var(--texto);background:#342e4b;border:1px solid var(--borde);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--oro)}
+button.on{background:var(--oro);color:#221a10;border-color:var(--oro)}
+#run{background:var(--oro);color:#221a10;font-weight:600}
+aside{overflow:auto;background:var(--panel);padding:4px 10px 20px;min-height:0}
+#left{border-right:1px solid var(--borde)}#right{border-left:1px solid var(--borde);display:flex;flex-direction:column}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.rune{display:flex;flex-direction:column;align-items:center;padding:4px 2px;font-size:11px;line-height:1.25;text-align:center}
+.rune canvas{width:44px;height:44px;background:var(--papel);border-radius:50%;margin-bottom:2px}
+#wrap{overflow:auto;min-height:0;min-width:0;background:#15121f}
+#board{display:block;touch-action:none;cursor:crosshair;background:var(--papel)}
+pre{white-space:pre-wrap;word-break:break-word;background:#17141f;border:1px solid var(--borde);border-radius:6px;padding:8px;margin:0;font:13px Consolas,monospace;overflow:auto}
+#code{max-height:36%;min-height:80px}#out{flex:1;min-height:120px}
+.err{color:#ff9b8a}
+#hint{color:var(--suave);font-size:12px;margin-top:10px;line-height:1.45}
+#ink{position:absolute;display:none;font:italic 17px Georgia,serif;background:#fffaf0;color:var(--tinta);border:2px solid var(--oro);border-radius:6px;padding:4px 8px;width:240px;z-index:3}
+dialog{background:var(--panel);color:var(--texto);border:1px solid var(--oro);border-radius:10px;max-width:720px;max-height:85vh;line-height:1.5}
+dialog::backdrop{background:#000a}
+td,th{border-bottom:1px solid var(--borde);padding:3px 10px;text-align:left;vertical-align:top}
+#right{overflow:auto}#lesson{border:1px solid var(--oro);border-radius:8px;padding:0 10px 10px;line-height:1.45;margin-top:8px;flex:none}
+#lesson p,#lesson ul,#lesson ol{margin:6px 0}#lesson ul,#lesson ol{padding-left:20px}code{color:var(--oro)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#game{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:5}#game[hidden]{display:none}
+#gbox{background:var(--panel);border:1px solid var(--oro);border-radius:10px;padding:10px}#gbox .row{margin-bottom:8px}#gmsg{flex:1;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+#screen{display:block;width:min(92vw,960px,112vh);aspect-ratio:4/3;background:#14112a;border-radius:6px;outline:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Taller de Sellos</h1>
+  <button id="run" title="F5">▶ Lanzar hechizo</button>
+  <button id="undo" title="Ctrl+Z">Deshacer</button>
+  <button id="redo" title="Ctrl+Y">Rehacer</button>
+  <button id="clear">Página nueva</button>
+  <button id="open">Abrir</button>
+  <button id="save" title="Ctrl+S">Guardar</button>
+  <button id="png">Exportar imagen</button>
+  <select id="examples"><option value="">Ejemplos…</option></select>
+  <button id="zout">−</button><button id="zin">+</button>
+  <button id="tut">🎓 Tutorial</button>
+  <button id="help">Grimorio (ayuda)</button>
+  <input type="file" id="file" accept=".sello,.json" hidden>
+</header>
+<aside id="left">
+  <h2>Herramientas</h2>
+  <div class="grid" id="tools">
+    <button data-tool="pen" class="on" title="P">✒ Pluma</button>
+    <button data-tool="ring" title="A">◯ Anillo</button>
+    <button data-tool="text" title="T">✎ Inscribir</button>
+    <button data-tool="move" title="M">✥ Mover</button>
+    <button data-tool="erase" title="B">⌫ Borrar</button>
+  </div>
+  <h2>Sigilos (la acción)</h2><div class="grid" id="sigils"></div>
+  <h2>Signos (modifican)</h2><div class="grid" id="signs"></div>
+  <label style="display:block;margin-top:8px"><input type="checkbox" id="inv"> Estampar invertido</label>
+  <div id="hint"></div>
+</aside>
+<div id="wrap"><canvas id="board"></canvas></div>
+<aside id="right">
+  <div id="lesson" hidden>
+    <h2 id="ltitle"></h2><div id="ltext"></div><p id="lmsg"></p>
+    <div class="row"><button id="lprev">◀</button><button id="lcheck">Comprobar</button><button id="lsol">Solución</button><button id="lnext">▶</button><button id="lexit">Salir</button></div>
+  </div>
+  <h2>Lo que entiende la tinta</h2><pre id="code"></pre>
+  <h2>Manifestación</h2><pre id="out"></pre>
+</aside>
+<input id="ink" placeholder='p. ej.  x = 5 ; y = 2   o   "hola"' spellcheck="false">
+<div id="game" hidden><div id="gbox">
+  <div class="row"><b>Manifestación</b><span id="gmsg"></span><button id="grestart">Reiniciar</button><button id="gstop">Cerrar (Esc)</button></div>
+  <canvas id="screen" width="640" height="480" tabindex="0"></canvas>
+</div></div>
+<dialog id="book">
+  <h2>Cómo se escribe un hechizo</h2>
+  <p>Cada instrucción es un <b>sello</b>: un <b>anillo</b> que lo encierra, un <b>sigilo</b> en el centro (la acción), <b>signos</b> alrededor (los modificadores) y una <b>inscripción</b> (los datos). Puedes dibujarlo todo a mano o estampar las runas.</p>
+  <ul>
+    <li><b>El anillo activa.</b> Un anillo abierto queda dormido (sirve como comentario). Ciérralo con un trazo que una sus dos puntas.</li>
+    <li><b>Orden:</b> de arriba abajo y de izquierda a derecha. Una línea de tinta de un anillo a otro los enlaza y manda sobre la posición: va del punto donde empiezas al punto donde terminas.</li>
+    <li><b>Bloques:</b> Ojo, Luna, Repetición, Tierra y Latido contienen otros sellos dibujados dentro de su anillo. Dibuja su sigilo arriba, por dentro.</li>
+    <li><b>Signos:</b> su parte de arriba mira hacia <i>fuera</i> del anillo. Si la giras hacia dentro, el efecto se invierte. Se leen en sentido horario desde las 12.</li>
+    <li>Deja un pequeño hueco entre una runa y otra, y no toques el anillo.</li>
+  </ul>
+  <table id="ref"></table>
+  <h2>Juegos</h2>
+  <p>Lo de dentro de <b>Latido</b> se ejecuta 60 veces por segundo sobre una pantalla de 640 × 480 (el 0,0 está arriba a la izquierda).</p>
+  <p><b>Cristal</b> (separa varias órdenes con <code>;</code>): <code>fondo(color)</code>, <code>rect(x,y,ancho,alto,color)</code>, <code>circulo(x,y,radio,color)</code>, <code>linea(x1,y1,x2,y2,color,grosor)</code>, <code>texto(t,x,y,tamaño,color)</code>, <code>chispas(x,y,"fuego")</code> (también agua, viento, luz).</p>
+  <p>Colores: rojo, azul, verde, oro, blanco, negro, morado, rosa, naranja, gris, cian, marrón, o <code>"#ff8800"</code>.</p>
+  <p><b>Entrada:</b> <code>tecla(k)</code> (mantenida), <code>pulsada(k)</code> (al pulsar), con <code>"arriba" "abajo" "izquierda" "derecha" "espacio" "intro"</code> o una letra; <code>raton_x() raton_y() clic()</code>.</p>
+  <p><b>Funciones:</b> <code>azar(a,b) abs min max suelo redondear raiz seno coseno</code> (en grados), <code>distancia(x1,y1,x2,y2)</code>, <code>choca(x,y,w,h,X,Y,W,H)</code>, <code>largo contiene quitar(lista,i) fotograma()</code>.</p>
+  <h2>Inscripciones</h2>
+  <p>Números, "textos", listas <code>[1, 2]</code>, <code>+ - * / % ^</code>, <code>== != &lt; &gt; &lt;= &gt;=</code>, <code>y o no</code>, <code>verdad falso</code>, <code>lista[1]</code>. Un sello de Agua puede llevar varias: <code>x = 1 ; y = 2</code>.</p>
+  <p style="color:var(--suave);font-size:12px">Proyecto de aficionado inspirado en la magia de <i>Witch Hat Atelier</i> (Kamome Shirahama). Las runas son diseños propios. No es un producto oficial.</p>
+  <form method="dialog"><button>Cerrar</button></form>
+</dialog>
+<script src="core.js"></script>
+<script src="examples.js"></script>
+<script src="tutorial.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
